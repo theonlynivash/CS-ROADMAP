@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS Mastery Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --border: #1e1e2e;
+    --node-1: #ff6b6b;
+    --node-2: #ffd93d;
+    --node-3: #6bcb77;
+    --node-4: #4d96ff;
+    --node-5: #c77dff;
+    --node-6: #ff9f1c;
+    --node-7: #2ec4b6;
+    --node-8: #ff4d6d;
+    --text: #e8e8f0;
+    --text-dim: #6b6b8a;
+    --glow: rgba(77, 150, 255, 0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, #0a0a0f 60%, transparent);
+  }
+
+  #header h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: 0.12em;
+    color: var(--text);
+  }
+
+  #header span {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+  }
+
+  #hint {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    z-index: 100;
+    pointer-events: none;
+    animation: pulse 2.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+  canvas {
+    display: block;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+
+  /* Side panel */
+  #panel {
+    position: fixed;
+    right: -360px;
+    top: 0; bottom: 0;
+    width: 340px;
+    background: #0e0e18;
+    border-left: 1px solid var(--border);
+    z-index: 200;
+    transition: right 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  #panel.open { right: 0; }
+
+  #panel-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    width: 30px; height: 30px;
+    border-radius: 4px;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  #panel-close:hover { border-color: var(--text); color: var(--text); }
+
+  #panel-header {
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #panel-icon {
+    font-size: 2rem;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  #panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.2rem;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  #panel-subtitle {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  #panel-body {
+    padding: 20px 24px;
+  }
+
+  .section-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    margin-top: 18px;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  .tag-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .tag {
+    font-size: 0.65rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    letter-spacing: 0.05em;
+    background: transparent;
+  }
+
+  .topic-item {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--border);
+    margin-bottom: 5px;
+    font-size: 0.68rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #c8c8e0;
+  }
+
+  .topic-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  #panel-accent {
+    height: 3px;
+    margin-bottom: 0;
+  }
+
+  /* Legend */
+  #legend {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.55rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .legend-item:hover { color: var(--text); }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  #counter {
+    position: fixed;
+    top: 60px;
+    right: 24px;
+    font-size: 0.55rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>CS MASTERY MAP</h1>
+    <span>INTERACTIVE KNOWLEDGE GRAPH</span>
+  </div>
+  <span id="counter">8 DOMAINS · 60+ CONCEPTS</span>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="hint">CLICK ANY NODE TO EXPLORE · DRAG TO PAN · SCROLL TO ZOOM</div>
+
+<div id="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div>PROBLEM FRAMING</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffd93d"></div>BIG O & COMPLEXITY</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#6bcb77"></div>DATA STRUCTURES</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4d96ff"></div>ALGORITHMS</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#c77dff"></div>SYSTEM TRADE-OFFS</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff9f1c"></div>DEBUGGING</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#2ec4b6"></div>SYSTEM DESIGN</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff4d6d"></div>ML BASICS</div>
+</div>
+
+<div id="panel">
+  <div id="panel-accent"></div>
+  <div id="panel-header">
+    <button id="panel-close">✕</button>
+    <span id="panel-icon">🧠</span>
+    <div id="panel-title">Node</div>
+    <div id="panel-subtitle">Category</div>
+  </div>
+  <div id="panel-body"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W, H, cx, cy;
+let scale = 1, offX = 0, offY = 0;
+let dragging = false, lastMX, lastMY;
+let hoveredNode = null, animFrame;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  cx = W / 2; cy = H / 2;
+}
+resize();
+window.addEventListener('resize', () => { resize(); draw(); });
+
+// ── DATA ──────────────────────────────────────────────────────────────
+const COLORS = {
+  framing: '#ff6b6b', complexity: '#ffd93d', ds: '#6bcb77',
+  algo: '#4d96ff', tradeoffs: '#c77dff', debug: '#ff9f1c',
+  sysdesign: '#2ec4b6', ml: '#ff4d6d'
+};
+
+const nodes = [
+  // CENTER
+  { id: 'center', label: 'CS CORE', x: 0, y: 0, r: 42, color: '#ffffff', cat: null,
+    icon: '⚡', desc: 'The complete engineering mindset', topics: [] },
+
+  // DOMAIN HUBS
+  { id: 'framing', label: 'PROBLEM\nFRAMING', x: -320, y: -220, r: 34, color: COLORS.framing, cat: 'framing',
+    icon: '🧠', step: '1 · THINK',
+    desc: 'Define the problem before writing a single line of code. Identify inputs, outputs, constraints, and edge cases.',
+    topics: ['Problem definition', 'Input/Output identification', 'Constraints (time, memory, cost)', 'Edge cases: empty & large input', 'Classification problems', 'Regression problems', 'Clustering', 'Optimization problems', 'Search problems', 'Converting real-world → algorithm'] },
+
+  { id: 'complexity', label: 'BIG O &\nCOMPLEXITY', x: 0, y: -300, r: 34, color: COLORS.complexity, cat: 'complexity',
+    icon: '⚡', step: '4 · OPTIMIZE',
+    desc: 'Measure and compare algorithm efficiency. Know your complexities cold.',
+    topics: ['Time Complexity', 'Space Complexity', 'Best / Average / Worst case', 'O(1) — constant', 'O(log n) — logarithmic', 'O(n) — linear', 'O(n log n) — linearithmic', 'O(n²) — quadratic', 'O(2ⁿ) — exponential', 'Loop analysis', 'Nested loops', 'Recursion complexity', 'Amortized analysis'] },
+
+  { id: 'ds', label: 'DATA\nSTRUCTURES', x: 320, y: -180, r: 34, color: COLORS.ds, cat: 'ds',
+    icon: '🌳', step: '2 · CHOOSE',
+    desc: 'The right data structure is half the solution. Master these and problem-solving becomes pattern recognition.',
+    topics: ['Arrays + Prefix Sum', 'Sliding Window', 'Strings + Pattern Matching', 'Linked List (Singly/Doubly)', 'Cycle Detection', 'Stack (LIFO)', 'Queue + Deque', 'HashMap / Hashing 🔥', 'Binary Tree', 'BST', 'Tree Traversals (In/Pre/Post)', 'Heaps + Priority Queue', 'Graphs (BFS/DFS)'] },
+
+  { id: 'algo', label: 'ALGORITHMS', x: 300, y: 180, r: 34, color: COLORS.algo, cat: 'algo',
+    icon: '⚙️', step: '3 · SOLVE',
+    desc: 'Algorithms are the engine. Master these patterns and you can solve any problem.',
+    topics: ['Linear Search', 'Binary Search 🔥', 'Bubble Sort', 'Merge Sort', 'Quick Sort', 'Recursion', 'Backtracking', 'Divide & Conquer', 'Greedy Algorithms', 'Dynamic Programming 🔥', 'Two Pointers', 'Sliding Window', 'Fast & Slow Pointers', 'Prefix Sum'] },
+
+  { id: 'tradeoffs', label: 'SYSTEM\nTRADE-OFFS', x: 0, y: 300, r: 34, color: COLORS.tradeoffs, cat: 'tradeoffs',
+    icon: '⚖️', step: '5 · SCALE',
+    desc: 'Real engineering is about trade-offs. Every decision has a cost. Know what you\'re giving up.',
+    topics: ['Accuracy vs Speed', 'Memory vs Performance', 'Cost vs Scalability', 'Latency vs Throughput', 'Caching', 'Load Balancing', 'Parallel Processing', 'Approximation vs Exact', 'Decision Making', 'Prioritization'] },
+
+  { id: 'debug', label: 'DEBUGGING', x: -300, y: 200, r: 34, color: COLORS.debug, cat: 'debug',
+    icon: '🐞', step: '6 · FIX',
+    desc: 'Every engineer debugs. The best engineers debug fast.',
+    topics: ['Syntax Errors', 'Logical Errors', 'Runtime Errors', 'Edge Case Failures', 'Print Debugging', 'Logging', 'Unit Testing', 'Binary Search Debugging', 'Reproduce → Isolate → Fix', 'Hypothesis Testing'] },
+
+  { id: 'sysdesign', label: 'SYSTEM\nDESIGN', x: -280, y: -80, r: 34, color: COLORS.sysdesign, cat: 'sysdesign',
+    icon: '🏗️', step: '5 · SCALE',
+    desc: 'How do you build things that serve millions? Start here.',
+    topics: ['Client-Server Architecture', 'APIs + HTTP/HTTPS', 'SQL vs NoSQL', 'Indexing', 'Caching', 'Load Balancing', 'Horizontal vs Vertical Scaling', 'Microservices', 'Distributed Systems', 'Fault Tolerance', 'CAP Theorem'] },
+
+  { id: 'ml', label: 'ML\nBASICS', x: 260, y: 50, r: 28, color: COLORS.ml, cat: 'ml',
+    icon: '🧪', step: 'ADVANCED',
+    desc: 'The fundamentals of making machines learn from data.',
+    topics: ['Data Collection', 'Data Cleaning', 'Feature Engineering', 'Supervised Learning', 'Unsupervised Learning', 'Model Evaluation', 'Overfitting / Underfitting', 'Bias vs Variance', 'Train-Test Split'] },
+
+  // LEAF NODES — DS
+  { id: 'arrays', label: 'Arrays', x: 430, y: -290, r: 18, color: COLORS.ds, cat: 'ds', leaf: true,
+    icon: '📦', desc: 'Foundation of all data structures. Contiguous memory, O(1) access.',
+    topics: ['Traversal O(n)', 'Insertion/Deletion O(n)', 'Prefix Sum technique', 'Sliding Window pattern'] },
+  { id: 'hash', label: 'Hashing 🔥', x: 490, y: -160, r: 20, color: COLORS.ds, cat: 'ds', leaf: true,
+    icon: '🔥', desc: 'The Swiss Army knife of problem solving. O(1) average lookup.',
+    topics: ['HashMap / Dictionary', 'Collision Handling', 'Frequency Counting', 'Two-Sum pattern', 'Anagram detection'] },
+  { id: 'trees', label: 'Trees', x: 490, y: -60, r: 18, color: COLORS.ds, cat: 'ds', leaf: true,
+    icon: '🌳', desc: 'Hierarchical data. Master traversals and you unlock most tree problems.',
+    topics: ['Binary Tree', 'BST', 'Inorder / Preorder / Postorder', 'Height & Depth', 'LCA (Lowest Common Ancestor)'] },
+  { id: 'graphs', label: 'Graphs', x: 460, y: 60, r: 18, color: COLORS.ds, cat: 'ds', leaf: true,
+    icon: '🌐', desc: 'The most general data structure. Networks, maps, dependencies.',
+    topics: ['Adjacency List/Matrix', 'BFS (level order)', 'DFS (deep explore)', 'Dijkstra shortest path', 'Cycle detection'] },
+
+  // LEAF NODES — ALGO
+  { id: 'dp', label: 'Dynamic\nProg 🔥', x: 400, y: 280, r: 20, color: COLORS.algo, cat: 'algo', leaf: true,
+    icon: '💡', desc: 'The boss of interviews. Optimization by breaking into overlapping subproblems.',
+    topics: ['Memoization (top-down)', 'Tabulation (bottom-up)', 'Fibonacci pattern', 'Knapsack', 'Longest sequences'] },
+  { id: 'binsearch', label: 'Binary\nSearch', x: 200, y: 310, r: 18, color: COLORS.algo, cat: 'algo', leaf: true,
+    icon: '🔍', desc: 'O(log n) search in sorted data. Surprisingly versatile pattern.',
+    topics: ['Classic binary search', 'Rotated arrays', 'Search on answer space', 'Lower/upper bound'] },
+  { id: 'twoptr', label: 'Two\nPointers', x: 130, y: 240, r: 16, color: COLORS.algo, cat: 'algo', leaf: true,
+    icon: '👉', desc: 'Elegant O(n) solutions to problems that seem O(n²).',
+    topics: ['Left-right squeeze', 'Fast & Slow pointers', 'Linked list cycle', 'Palindrome check'] },
+
+  // LEAF NODES — COMPLEXITY
+  { id: 'ologn', label: 'O(log n)', x: 110, y: -340, r: 16, color: COLORS.complexity, cat: 'complexity', leaf: true,
+    icon: '📉', desc: 'Logarithmic time. Cuts problem in half each step.',
+    topics: ['Binary Search', 'Balanced BST ops', 'Heap operations'] },
+  { id: 'on2', label: 'O(n²)', x: -80, y: -360, r: 16, color: COLORS.complexity, cat: 'complexity', leaf: true,
+    icon: '⚠️', desc: 'Quadratic time. Nested loops. Often the naive solution to optimize away.',
+    topics: ['Bubble sort', 'Naive string matching', 'Nested iteration'] },
+];
+
+const edges = [
+  { a: 'center', b: 'framing' }, { a: 'center', b: 'complexity' },
+  { a: 'center', b: 'ds' }, { a: 'center', b: 'algo' },
+  { a: 'center', b: 'tradeoffs' }, { a: 'center', b: 'debug' },
+  { a: 'center', b: 'sysdesign' }, { a: 'center', b: 'ml' },
+  // DS children
+  { a: 'ds', b: 'arrays' }, { a: 'ds', b: 'hash' },
+  { a: 'ds', b: 'trees' }, { a: 'ds', b: 'graphs' },
+  // Algo children
+  { a: 'algo', b: 'dp' }, { a: 'algo', b: 'binsearch' }, { a: 'algo', b: 'twoptr' },
+  // Complexity children
+  { a: 'complexity', b: 'ologn' }, { a: 'complexity', b: 'on2' },
+  // cross-links
+  { a: 'ds', b: 'algo', dashed: true }, { a: 'algo', b: 'complexity', dashed: true },
+  { a: 'framing', b: 'sysdesign', dashed: true }, { a: 'tradeoffs', b: 'sysdesign', dashed: true },
+  { a: 'graphs', b: 'algo', dashed: true }, { a: 'hash', b: 'algo', dashed: true },
+];
+
+// ── CANVAS TRANSFORM ──────────────────────────────────────────────────
+function toScreen(x, y) {
+  return { x: cx + (x + offX) * scale, y: cy + (y + offY) * scale };
+}
+function toWorld(sx, sy) {
+  return { x: (sx - cx) / scale - offX, y: (sy - cy) / scale - offY };
+}
+
+// ── DRAW ──────────────────────────────────────────────────────────────
+let t = 0;
+function draw() {
+  t += 0.012;
+  ctx.clearRect(0, 0, W, H);
+
+  // Background grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  ctx.lineWidth = 1;
+  const gs = 60 * scale;
+  const gx0 = (cx + offX * scale) % gs;
+  const gy0 = (cy + offY * scale) % gs;
+  for (let x = gx0 - gs; x < W + gs; x += gs) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = gy0 - gs; y < H + gs; y += gs) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+
+  // Edges
+  edges.forEach(e => {
+    const na = nodes.find(n => n.id === e.a);
+    const nb = nodes.find(n => n.id === e.b);
+    if (!na || !nb) return;
+    const sa = toScreen(na.x, na.y);
+    const sb = toScreen(nb.x, nb.y);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(sa.x, sa.y);
+    ctx.lineTo(sb.x, sb.y);
+    if (e.dashed) {
+      ctx.setLineDash([4, 8]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = 1;
+    } else {
+      ctx.setLineDash([]);
+      const grad = ctx.createLinearGradient(sa.x, sa.y, sb.x, sb.y);
+      const ca = na.color || '#fff';
+      const cb = nb.color || '#fff';
+      grad.addColorStop(0, ca + '55');
+      grad.addColorStop(1, cb + '55');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.5 * scale;
+    }
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Nodes
+  nodes.forEach(n => {
+    const s = toScreen(n.x, n.y);
+    const isHovered = hoveredNode === n;
+    const r = n.r * scale * (isHovered ? 1.12 : 1);
+    const pulse = isHovered ? Math.sin(t * 3) * 0.08 + 1 : 1;
+
+    // Glow
+    if (isHovered || n.id === 'center') {
+      const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 2.5 * pulse);
+      glow.addColorStop(0, (n.color || '#fff') + '44');
+      glow.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r * 2.5 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+    }
+
+    // Node circle
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+    if (n.id === 'center') {
+      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(1, '#aaaacc');
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = n.leaf ? n.color + '25' : n.color + '30';
+    }
+    ctx.fill();
+
+    // Border
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = n.id === 'center' ? '#ffffff' : (isHovered ? n.color : n.color + '88');
+    ctx.lineWidth = (n.id === 'center' ? 2.5 : (isHovered ? 2 : 1.5)) * scale;
+    ctx.stroke();
+
+    // Label
+    const lines = n.label.split('\n');
+    const fs = Math.max(8, (n.leaf ? 9 : 11) * scale);
+    ctx.font = `700 ${fs}px 'Space Mono', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = n.id === 'center' ? '#0a0a0f' : '#ffffff';
+    const lineH = fs * 1.25;
+    const startY = s.y - ((lines.length - 1) * lineH) / 2;
+    lines.forEach((line, i) => ctx.fillText(line, s.x, startY + i * lineH));
+  });
+
+  animFrame = requestAnimationFrame(draw);
+}
+
+// ── INTERACTION ───────────────────────────────────────────────────────
+function getNodeAt(mx, my) {
+  const w = toWorld(mx, my);
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    const dx = w.x - n.x, dy = w.y - n.y;
+    if (Math.sqrt(dx * dx + dy * dy) < n.r) return n;
+  }
+  return null;
+}
+
+canvas.addEventListener('mousemove', e => {
+  const node = getNodeAt(e.clientX, e.clientY);
+  hoveredNode = node;
+  canvas.style.cursor = node ? 'pointer' : (dragging ? 'grabbing' : 'grab');
+  if (dragging) {
+    offX += (e.clientX - lastMX) / scale;
+    offY += (e.clientY - lastMY) / scale;
+    lastMX = e.clientX; lastMY = e.clientY;
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  dragging = true; lastMX = e.clientX; lastMY = e.clientY;
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (!dragging || (Math.abs(e.clientX - lastMX) < 4 && Math.abs(e.clientY - lastMY) < 4)) {
+    const n = getNodeAt(e.clientX, e.clientY);
+    if (n) openPanel(n);
+  }
+  dragging = false;
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.91;
+  scale = Math.min(3, Math.max(0.3, scale * factor));
+}, { passive: false });
+
+// Touch
+let lastDist = 0;
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) { dragging = true; lastMX = e.touches[0].clientX; lastMY = e.touches[0].clientY; }
+  if (e.touches.length === 2) { lastDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+});
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && dragging) {
+    offX += (e.touches[0].clientX - lastMX) / scale;
+    offY += (e.touches[0].clientY - lastMY) / scale;
+    lastMX = e.touches[0].clientX; lastMY = e.touches[0].clientY;
+  }
+  if (e.touches.length === 2) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    scale = Math.min(3, Math.max(0.3, scale * (d / lastDist)));
+    lastDist = d;
+  }
+}, { passive: false });
+canvas.addEventListener('touchend', e => {
+  if (e.changedTouches.length === 1) {
+    const t = e.changedTouches[0];
+    const n = getNodeAt(t.clientX, t.clientY);
+    if (n) openPanel(n);
+  }
+  dragging = false;
+});
+
+// ── PANEL ─────────────────────────────────────────────────────────────
+function openPanel(node) {
+  if (!node || node.id === 'center') return;
+  document.getElementById('panel-icon').textContent = node.icon || '📌';
+  document.getElementById('panel-title').textContent = node.label.replace('\n', ' ');
+  document.getElementById('panel-subtitle').textContent = node.step || node.cat?.toUpperCase() || '';
+  document.getElementById('panel-accent').style.background = node.color;
+
+  const body = document.getElementById('panel-body');
+  body.innerHTML = `
+    <p style="font-size:0.72rem;color:#b0b0cc;line-height:1.7;margin-bottom:16px;">${node.desc}</p>
+    <div class="section-label">Topics & Concepts</div>
+    <div>
+      ${node.topics.map(t => `
+        <div class="topic-item">
+          <div class="topic-dot" style="background:${node.color}"></div>
+          ${t}
+        </div>`).join('')}
+    </div>
+  `;
+
+  document.getElementById('panel').classList.add('open');
+}
+
+document.getElementById('panel-close').addEventListener('click', () => {
+  document.getElementById('panel').classList.remove('open');
+});
+
+// ── START ─────────────────────────────────────────────────────────────
+draw();
+</script>
+</body>
+</html>
